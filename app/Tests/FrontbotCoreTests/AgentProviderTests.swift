@@ -39,6 +39,31 @@ final class AgentProviderTests: XCTestCase {
         XCTAssertEqual(AgentProvider.pickerModels(for: .claude, codex: connected).map(\.id), AgentProvider.models(for: .claude).map(\.id))
     }
 
+    func testPickerIncludesAPIModelsWhenOfferedBySession() {
+        let connected = CodexStatus(installed: true, compatible: true, version: "0.158.0", email: "a@b.c", plan: "pro",
+                                    models: ["gpt-6.1-sol", "gpt-6.1-terra"])
+        XCTAssertEqual(Set(AgentProvider.pickerModels(for: .codex, codex: connected).map(\.id)),
+                       Set(["gpt-6.1-sol", "gpt-6.1-terra"]))
+    }
+
+    func testChangingDraftProviderChoosesAnAvailableModel() {
+        let connected = CodexStatus(installed: true, compatible: true, version: "0.158.0", email: "a@b.c", plan: "pro", models: ["gpt-6-sol"])
+        var draft = AgentDraft(name: "Agente", instructions: "x")
+        draft.selectProvider(.codex, codex: connected)
+        XCTAssertEqual(draft.provider, .codex)
+        XCTAssertEqual(draft.model, "gpt-6-sol")
+
+        draft.selectProvider(.claude, codex: connected)
+        XCTAssertEqual(draft.provider, .claude)
+        XCTAssertEqual(draft.model, AgentProvider.defaultModel(for: .claude))
+    }
+
+    func testSelectingProviderKeepsAnAvailableModel() {
+        var draft = AgentDraft(name: "Agente", instructions: "x", provider: .codex, model: "gpt-6.1-terra")
+        draft.selectProvider(.codex, codex: nil)
+        XCTAssertEqual(draft.model, "gpt-6.1-terra")
+    }
+
     func testCapabilities() {
         XCTAssertEqual(AgentCapabilities.of(provider: .codex, codexConnected: false), AgentCapabilities(web: false, browser: false, workdir: false, lab: false))
         XCTAssertEqual(AgentCapabilities.of(provider: .codex, codexConnected: true), AgentCapabilities.of(provider: .claude, codexConnected: false))

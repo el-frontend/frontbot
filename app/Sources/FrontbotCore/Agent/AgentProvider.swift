@@ -38,11 +38,11 @@ public enum AgentProvider: String, Codable, CaseIterable, Sendable {
         ("gpt-5.6-luna", "GPT-5.6 Luna"),
     ]
 
-    /// Los que se ofrecen en la ficha del agente: con sesión, los de la suscripción; sin ella, los de la API.
+    /// Catálogo compartido por los selectores: con sesión, los disponibles; sin ella, los de la API.
     public static func pickerModels(for provider: AgentProvider, codex: CodexStatus?) -> [(id: String, label: String)] {
         guard provider == .codex else { return models(for: provider) }
         guard let codex, codex.connected else { return codexAPIModels }
-        return codex.models.isEmpty ? codexSessionModels : codexSessionModels.filter { codex.models.contains($0.id) }
+        return codex.models.isEmpty ? codexSessionModels : models(for: .codex).filter { codex.models.contains($0.id) }
     }
 
     public static func resolve(_ stored: String?, for provider: AgentProvider) -> String {

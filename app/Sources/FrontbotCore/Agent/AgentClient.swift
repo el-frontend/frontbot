@@ -34,6 +34,7 @@ public enum AgentModel {
 
     /// "claude-sonnet-5-5" → "sonnet-5.5"; "claude-haiku-4-5-20251001" → "haiku-4.5".
     public static func shortName(_ id: String) -> String {
+        guard id.hasPrefix("claude-") else { return id }
         let parts = id.replacingOccurrences(of: "claude-", with: "").split(separator: "-")
         guard parts.count >= 3 else { return id }
         return "\(parts[0])-\(parts[1]).\(parts[2])"

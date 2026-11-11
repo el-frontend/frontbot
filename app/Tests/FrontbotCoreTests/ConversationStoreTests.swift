@@ -73,6 +73,8 @@ final class AgentModelTests: XCTestCase {
         XCTAssertEqual(AgentModel.shortName("claude-sonnet-5-5"), "sonnet-5.5")
         XCTAssertEqual(AgentModel.shortName("claude-opus-5-5"), "opus-5.5")
         XCTAssertEqual(AgentModel.shortName("claude-haiku-4-5-20251001"), "haiku-4.5")
+        XCTAssertEqual(AgentModel.shortName("gpt-6-astra"), "gpt-6-astra")
+        XCTAssertEqual(AgentModel.shortName("gpt-6.1-terra"), "gpt-6.1-terra")
     }
 
     func testUnknownStoredModelFallsBackToTheDefault() {

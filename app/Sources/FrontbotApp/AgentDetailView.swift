@@ -147,8 +147,7 @@ struct AgentDetailView: View {
                 SectionLabel("Proveedor")
                 Picker("Proveedor", selection: Binding(get: { agent.provider }, set: { value in
                     save { draft in
-                        draft.provider = value
-                        draft.model = AgentProvider.defaultModel(for: value)
+                        draft.selectProvider(value, codex: model.codexStatus)
                     }
                 })) {
                     Text("Claude").tag(AgentProvider.claude)
@@ -333,13 +332,27 @@ struct NewAgentSheet: View {
             }
             AgentFields(draft: $draft)
             HStack(spacing: 12) {
+                SectionLabel("Proveedor")
+                Picker("Proveedor", selection: Binding(get: { draft.provider }, set: { draft.selectProvider($0, codex: model.codexStatus) })) {
+                    Text("Claude").tag(AgentProvider.claude)
+                    Text("Codex").tag(AgentProvider.codex)
+                }
+                .labelsHidden().fixedSize()
+                Spacer()
+            }
+            HStack(spacing: 12) {
                 SectionLabel("Modelo")
                 Picker("Modelo", selection: $draft.model) {
-                    ForEach(AgentModel.all, id: \.id) { Text($0.label).tag($0.id) }
+                    ForEach(AgentProvider.pickerModels(for: draft.provider, codex: model.codexStatus), id: \.id) { Text($0.label).tag($0.id) }
                 }
                 .labelsHidden().fixedSize()
                 Toggle("Usar mi Chrome", isOn: $draft.browser).toggleStyle(.checkbox)
+                    .disabled(!AgentCapabilities.of(provider: draft.provider, codexConnected: model.codexStatus?.connected == true).browser)
                 Spacer()
+            }
+            if draft.provider == .codex && model.codexStatus?.connected != true {
+                Text("Conecta la sesión de Codex en Ajustes para usar tu Chrome.")
+                    .font(.system(size: 12)).foregroundStyle(Theme.muted)
             }
             if let error = model.errorMessage { Text(error).font(.system(size: 12)).foregroundStyle(Theme.danger) }
             HStack {
@@ -363,7 +376,10 @@ struct NewAgentSheet: View {
     private func templateButton(_ id: String?, title: String, icon: String, summary: String) -> some View {
         Button {
             templateId = id
-            draft = AgentTemplate.all.first { $0.id == id }?.draft ?? AgentDraft(name: "", instructions: "")
+            var next = AgentTemplate.all.first { $0.id == id }?.draft ?? AgentDraft(name: "", instructions: "")
+            next.provider = draft.provider
+            next.model = draft.model
+            draft = next
         } label: {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 8) { Image(systemName: icon); Text(title).font(.system(size: 13, weight: .medium)) }

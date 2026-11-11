@@ -148,6 +148,15 @@ public struct AgentDraft: Equatable, Sendable {
         self.init(name: agent.name, icon: agent.icon, description: agent.description, instructions: agent.instructions,
                   provider: agent.provider, model: agent.model, browser: agent.browser, trading: agent.trading, templateId: agent.templateId)
     }
+
+    /// El cambio explícito de proveedor elige un modelo de su catálogo disponible.
+    public mutating func selectProvider(_ provider: AgentProvider, codex: CodexStatus?) {
+        self.provider = provider
+        let models = AgentProvider.pickerModels(for: provider, codex: codex)
+        guard !models.contains(where: { $0.id == model }) else { return }
+        let fallback = AgentProvider.defaultModel(for: provider)
+        model = models.first(where: { $0.id == fallback })?.id ?? models.first?.id ?? fallback
+    }
 }
 
 public struct StoredMessage: Codable, FetchableRecord, MutablePersistableRecord, Equatable, Sendable {

@@ -166,7 +166,7 @@ struct ChatView: View {
                 .fixedSize()
 
                 Menu {
-                    ForEach(AgentModel.all, id: \.id) { option in
+                    ForEach(AgentProvider.pickerModels(for: model.selectedAgent?.provider ?? .claude, codex: model.codexStatus), id: \.id) { option in
                         Button { model.selectedModel = option.id } label: {
                             if option.id == model.selectedModel { Label(option.label, systemImage: "checkmark") } else { Text(option.label) }
                         }
