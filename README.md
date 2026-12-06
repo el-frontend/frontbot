@@ -21,6 +21,20 @@ A team of AI agents that lives on your Mac. Frontbot writes and organizes social
 
 Everything is stored locally on your Mac (SQLite plus files). The app is available in Spanish and English and follows the language of your Mac.
 
+## Architecture
+
+Frontbot separates the native desktop experience from agent execution.
+
+| Layer | Responsibility |
+| --- | --- |
+| SwiftUI / FrontbotApp | Desktop interface, chat and approval workflows |
+| FrontbotCore | Local storage, scheduling, rules and agent client |
+| Node.js / TypeScript sidecar | Agent execution through the Claude Agent SDK |
+| JSON-RPC | Communication between the native app and sidecar |
+| SQLite and files | Local persistence on the Mac |
+
+Local storage does not mean offline inference: agent requests may use the configured model provider. Publishing requires a human's final action, and filesystem and network permissions are controlled separately.
+
 ## Requirements
 
 - macOS 15 or later on Apple Silicon.
@@ -44,10 +58,12 @@ The script explains how to create the notarization profile, and writes `build/Fr
 
 ## Development
 
+Run these commands independently from the repository root.
+
 ```bash
-cd app && swift build                              # macOS app (SwiftUI) and FrontbotCore
-cd app && FRONTBOT_NODE=$(which node) swift test   # core tests
-cd agent && npm install && npm test                # agent sidecar (Claude Agent SDK)
+(cd app && swift build)
+(cd app && FRONTBOT_NODE=$(which node) swift test)
+(cd agent && npm install && npm test && npm run typecheck)
 ```
 
 - `app/` — the native app: `FrontbotApp` (SwiftUI UI) and `FrontbotCore` (storage, rules, scheduling, agent client).
