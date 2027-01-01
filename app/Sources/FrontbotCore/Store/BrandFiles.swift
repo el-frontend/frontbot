@@ -68,6 +68,15 @@ public struct BrandFiles: Sendable {
         try FileManager.default.removeItem(at: dir)
     }
 
+    /// Borra capturas, evidencia y borradores de esas investigaciones, con los diarios que SQLite deja tras una caída.
+    public func deleteResearch(runIds: [String]) throws {
+        for file in runIds.map({ paths.researchEffects($0).path }) {
+            for path in [file, file + "-journal", file + "-wal", file + "-shm"] where FileManager.default.fileExists(atPath: path) {
+                try FileManager.default.removeItem(atPath: path)
+            }
+        }
+    }
+
     public func writeIdeaReport(ideaId: String, markdown: String) throws -> URL {
         try checkId(ideaId)
         let url = paths.ideaReport(ideaId)

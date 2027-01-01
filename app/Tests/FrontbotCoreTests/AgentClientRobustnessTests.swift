@@ -128,6 +128,8 @@ final class AgentClientRobustnessTests: XCTestCase {
     func testRunsOfCrashedProcessFailEvenIfRelaunchedImmediately() async throws {
         let client = try makeClient()
         let stream = await client.updates()
+        // Que el plazo para morir no incluya el arranque de Node bajo carga.
+        _ = try await client.call("codex.status", params: [:], timeout: .seconds(5))
         let crashed = try await client.run(prompt: "crash", brand: nil)
         try await Task.sleep(for: .milliseconds(300)) // el proceso ya murió, quizá sin drenar su EOF
         let next = try await client.run(prompt: "hola", brand: nil)

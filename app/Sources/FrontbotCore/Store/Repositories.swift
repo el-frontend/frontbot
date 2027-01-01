@@ -49,18 +49,22 @@ extension AppDatabase {
     // MARK: Posts
     public func createDraft(brandId: String, network: Network, body: String, media: [String], scheduledFor: Date?) throws -> Post {
         guard let brand = try brand(id: brandId) else { throw notFound("marca", brandId) }
-        guard brand.networks.contains(network) else {
-            throw ValidationError(String(localized: "La marca \(brand.name) no tiene \(network.rawValue) configurado."))
-        }
-        try PostRules.validate(body: body, network: network)
-        let now = Date.dbNow()
-        var post = Post(id: UUID().uuidString, brandId: brandId, network: network, body: body, media: [],
-                        status: .draft, scheduledFor: scheduledFor, publishedUrl: nil, createdAt: now, updatedAt: now)
+        var post = try Self.newDraft(brand: brand, network: network, body: body, scheduledFor: scheduledFor)
         try writer.write { db in
             try post.insert(db)
             try apply(to: &post, body: nil, media: media, scheduledFor: nil, db: db)
         }
         return post
+    }
+
+    static func newDraft(brand: Brand, network: Network, body: String, scheduledFor: Date?) throws -> Post {
+        guard brand.networks.contains(network) else {
+            throw ValidationError(String(localized: "La marca \(brand.name) no tiene \(network.rawValue) configurado."))
+        }
+        try PostRules.validate(body: body, network: network)
+        let now = Date.dbNow()
+        return Post(id: UUID().uuidString, brandId: brand.id, network: network, body: body, media: [],
+                        status: .draft, scheduledFor: scheduledFor, publishedUrl: nil, createdAt: now, updatedAt: now)
     }
 
     public func updateDraft(id: String, body: String?, media: [String]?, scheduledFor: Date?) throws -> Post {
@@ -80,6 +84,11 @@ extension AppDatabase {
     private func apply(to post: inout Post, body: String?, media: [String]?, scheduledFor: Date??, db: Database) throws {
         if let body {
             try PostRules.validate(body: body, network: post.network)
+            if body != post.body, var run = try ReliabilityRun.forPost(post.id, in: db) {
+                run.version += 1
+                try run.update(db)
+                post.status = .draft
+            }
             post.body = body
         }
         if let media {
@@ -147,6 +156,10 @@ extension AppDatabase {
         try writer.write { db in
             guard var post = try Post.fetchOne(db, key: id) else { throw notFound("post", id) }
             try PostStateMachine.checkTransition(from: post.status, to: status, actor: actor)
+            if post.status == .draft, status == .approved, let run = try ReliabilityRun.forPost(id, in: db),
+               try !ReliabilityEvaluation.canApprove(run, in: db) {
+                throw ValidationError(String(localized: "Evalúa la versión actual antes de aprobarla."))
+            }
             post.status = status
             post.updatedAt = .dbNow()
             try post.update(db)

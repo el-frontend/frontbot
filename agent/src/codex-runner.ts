@@ -2,6 +2,7 @@ import { z } from "zod";
 import { streamOpenAIResponse, type OpenAIResponseEvent, type OpenAIResponsesRequest, type OpenAIResponsesResult } from "./openai-responses.js";
 import { buildSummaryPrompt, buildSystemPrompt, buildUserPrompt, localToday, timeZoneLabel } from "./prompt.js";
 import type { OpenAIAPIConfig, RunDone, RunEvent, RunParams, Runner, RunnerContext } from "./runner.js";
+import { RESEARCH_SYSTEM_PROMPT } from "./workflows/research/prompt.js";
 import { frontbotToolSpecs } from "./tools.js";
 
 const MAX_TOOL_ROUNDS = 8;
@@ -100,7 +101,7 @@ export class CodexRunner implements Runner {
       parameters: z.toJSONSchema(z.object(spec.shape)) as Record<string, unknown>,
       strict: false,
     }));
-    const instructions = buildSystemPrompt({
+    const instructions = params.mode === "research" ? RESEARCH_SYSTEM_PROMPT : buildSystemPrompt({
       today: localToday(), timeZone: timeZoneLabel(), brand: params.brand, agent: params.agent,
       trading: params.mode === "summarize" || params.mode === "image" ? undefined : params.trading,
       folders: params.mode === "summarize" || params.mode === "image" ? undefined : params.folders,

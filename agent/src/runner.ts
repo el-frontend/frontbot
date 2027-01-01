@@ -9,6 +9,7 @@ import { TokenMeter, buildStudyPrompt, studyAgents, STUDY_WARNING } from "./stud
 import { prepareSkillPlugin, readGuard, type RunSkill, type SkillPlugin } from "./skills.js";
 import { WORKDIR_TOOLS, isProtectedPath, sandboxSettings, workdirEnv, validateWorkdir, workdirDecision, type RunWorkdir } from "./workdir.js";
 import { buildSystemPrompt, buildUserPrompt, buildSummaryPrompt, type MemoryNote, localToday, timeZoneLabel, type HistoryTurn } from "./prompt.js";
+import { RESEARCH_SYSTEM_PROMPT } from "./workflows/research/prompt.js";
 import { CodexRunner } from "./codex-runner.js";
 import { CodexAppRunner } from "./codex-app-runner.js";
 import { codexVersion, locateCodex } from "./codex/account.js";
@@ -19,7 +20,7 @@ export type RunAgent = { id: string; name: string; instructions: string; is_defa
  *  mode "scheduled": tarea programada, sin nadie mirando; puede avisar con notify_user. */
 export type RunParams = { run_id: string; prompt: string; model: string; provider?: "claude" | "codex";
   /** Solo Codex: "session" = app-server con la sesión de ChatGPT; "api" (o ausente) = bucle de la API key. */
-  codex_runtime?: "session" | "api"; agent?: RunAgent; brand?: Brand; history?: HistoryTurn[]; browser?: boolean; mode?: "chat" | "summarize" | "scheduled" | "study" | "image" | "metrics"; image?: { kind: "html" | "ai"; count: number }; study?: RunStudy; skills?: RunSkill[]; trading?: RunTrading; task?: { name: string };
+  codex_runtime?: "session" | "api"; agent?: RunAgent; brand?: Brand; history?: HistoryTurn[]; browser?: boolean; mode?: "chat" | "summarize" | "scheduled" | "study" | "image" | "metrics" | "research"; image?: { kind: "html" | "ai"; count: number }; study?: RunStudy; skills?: RunSkill[]; trading?: RunTrading; task?: { name: string };
   /** Carpetas del usuario autorizadas para este agente (rutas reales). */
   folders?: string[];
   /** Carpeta de trabajo del chat: herramientas de Claude Code dentro de la sandbox. Se ignora fuera de runs de chat. */
@@ -31,6 +32,7 @@ const MARKET_TOOL_NAMES = ["market_price", "market_candles", "market_funding", "
 
 /** Sin agente (clientes viejos o tests), el run es de Frontbot. */
 export const toolContext = (params: RunParams): ToolContext => ({
+  research: params.mode === "research",
   agentId: params.agent?.id, isDefault: params.agent?.is_default ?? true, memoryOnly: params.mode === "summarize",
   runId: params.run_id, scheduled: params.mode === "scheduled", files: (params.folders?.length ?? 0) > 0,
   trading: params.trading,
@@ -199,6 +201,7 @@ function browserHooks(guard: BrowserGuard): Hooks {
 
 /** Prompt de sistema del run, igual para Claude y Codex (con `codex`, nombra las herramientas nativas de Codex). */
 export function runSystemPrompt(params: RunParams, opts: { today: string; browser: boolean; web?: boolean; codex?: boolean }): string {
+  if (params.mode === "research") return RESEARCH_SYSTEM_PROMPT;
   const { mode } = params;
   const summarize = mode === "summarize", image = mode === "image", metrics = mode === "metrics", study = mode === "study";
   const workdir = (mode === undefined || mode === "chat") ? params.workdir : undefined;
@@ -210,6 +213,12 @@ export function runSystemPrompt(params: RunParams, opts: { today: string; browse
 /** Opciones del SDK: solo web + herramientas propias, sin settings del usuario y sin guardar sesiones en ~/.claude.
  *  Con `browser`, añade el Chrome del usuario (Claude in Chrome) detrás del guardián. */
 export function buildQueryOptions(params: RunParams, server: ReturnType<typeof createSdkMcpServer>, abortController: AbortController, today: string, plugin?: SkillPlugin, meter: TokenMeter | undefined = undefined, call?: AppCall): Options {
+  // Las capturas vienen de Swift. Ni siquiera se registra el servidor MCP del chat.
+  if (params.mode === "research") return {
+    model: params.model, systemPrompt: RESEARCH_SYSTEM_PROMPT, tools: [], allowedTools: [],
+    mcpServers: {}, strictMcpConfig: true, settingSources: [], permissionMode: "dontAsk",
+    persistSession: false, maxTurns: 1, abortController,
+  };
   // Un run de imagen se comporta como un resumen en lo que expone: nada de web, Chrome, skills ni trading.
   const image = params.mode === "image";
   // Métricas: Chrome siempre (lo pidió el usuario con el botón o la programación) y nada más.
@@ -288,11 +297,11 @@ export class RealRunner implements Runner {
     }
     const abortController = new AbortController();
     signal.addEventListener("abort", () => abortController.abort(), { once: true });
-    const plugin = params.skills?.length && params.mode !== "study" ? prepareSkillPlugin(params.skills) : undefined;
+    const plugin = params.skills?.length && params.mode !== "research" && params.mode !== "study" ? prepareSkillPlugin(params.skills) : undefined;
     const server = createSdkMcpServer({ name: "frontbot", version: "0.1.0", tools: [
       ...buildTools(this.call, { ...toolContext(params), trading: undefined, skillPlugin: plugin }),
       ...(params.trading && params.mode === "study" ? buildMarketTools(realMarket, "mainnet") : []),
-      ...(params.trading && params.mode !== "summarize" && params.mode !== "study" ? buildTradingTools(this.call, { agentId: params.agent?.id, trading: params.trading }) : []),
+      ...(params.trading && params.mode !== "research" && params.mode !== "summarize" && params.mode !== "study" ? buildTradingTools(this.call, { agentId: params.agent?.id, trading: params.trading }) : []),
     ] });
     const today = localToday();
     const isStudy = params.mode === "study";
@@ -347,6 +356,7 @@ export class FakeRunner implements Runner {
   constructor(private call: AppCall) {}
 
   async run(params: RunParams, emit: (e: RunEvent) => void, signal: AbortSignal): Promise<RunDone> {
+    if (params.mode === "research") return cancelled(params.run_id);
     if (params.prompt === "crash") process.exit(1);
     if (params.prompt === "provider") {
       const provider = params.provider ?? "claude";

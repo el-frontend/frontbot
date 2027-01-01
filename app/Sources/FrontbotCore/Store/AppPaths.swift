@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 public struct AppPaths: Sendable {
@@ -36,5 +37,10 @@ public struct AppPaths: Sendable {
     /// Versiones anteriores de la guía (las últimas `BrandFiles.guideHistoryLimit`), para deshacer escrituras.
     public func guideHistoryDir(_ brandId: String) -> URL { brandDir(brandId).appendingPathComponent("guide-history", isDirectory: true) }
     public func ideaReport(_ ideaId: String) -> URL { root.appendingPathComponent("ideas/\(ideaId).md") }
+    /// Resultados de una investigación. El sidecar nombra el archivo con el SHA-256 del id (`ResearchStore`).
+    public func researchEffects(_ runId: String) -> URL {
+        let name = SHA256.hash(data: Data(runId.utf8)).map { String(format: "%02x", $0) }.joined()
+        return root.appendingPathComponent("research/effects/\(name).sqlite")
+    }
     public func runLog(_ runId: String) -> URL { root.appendingPathComponent("runs/\(runId).log") }
 }

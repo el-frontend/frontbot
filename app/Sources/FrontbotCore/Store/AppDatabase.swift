@@ -350,6 +350,33 @@ public final class AppDatabase: Sendable {
         m.registerMigration("v15-run-runtime") { db in
             try db.alter(table: "agentRun") { t in t.add(column: "runtime", .text) }
         }
+        m.registerMigration("v16-reliability") { db in
+            try db.create(table: "reliabilityRun") { t in
+                t.primaryKey("id", .text)
+                t.column("postId", .text).notNull().unique().references("post", onDelete: .cascade)
+                t.column("version", .integer).notNull()
+                t.column("contextJSON", .text).notNull()
+                t.column("rulesJSON", .text).notNull()
+            }
+            try db.create(table: "reliabilityEvaluation") { t in
+                t.column("runId", .text).notNull().references("reliabilityRun", onDelete: .cascade)
+                t.column("attempt", .integer).notNull()
+                t.column("version", .integer).notNull()
+                t.column("status", .text).notNull()
+                t.column("resultJSON", .text).notNull()
+                t.primaryKey(["runId", "attempt"])
+            }
+        }
+        m.registerMigration("v17-research-run") { db in
+            try db.create(table: "researchRun") { t in
+                t.primaryKey("id", .text)
+                t.column("brandId", .text).notNull().indexed().references("brand", onDelete: .cascade)
+            }
+            try db.execute(sql: """
+                INSERT INTO researchRun (id, brandId)
+                SELECT reliabilityRun.id, post.brandId FROM reliabilityRun JOIN post ON post.id = reliabilityRun.postId
+                """)
+        }
         return m
     }
 

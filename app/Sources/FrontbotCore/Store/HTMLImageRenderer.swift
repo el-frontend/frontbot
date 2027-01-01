@@ -32,7 +32,10 @@ public struct WebKitHTMLRenderer: HTMLRendering {
     /// operación atienda la cancelación (una carga de WebKit que nunca avisa no puede colgar la herramienta).
     static func race<T: Sendable>(timeout: Duration, _ operation: @escaping @Sendable () async throws -> T) async throws -> T {
         let gate = RaceGate<T>()
-        let work = Task { await gate.settle(Result { try await operation() }) }
+        let work = Task {
+            do { await gate.settle(.success(try await operation())) }
+            catch { await gate.settle(.failure(error)) }
+        }
         let clock = Task {
             try? await Task.sleep(for: timeout)
             await gate.settle(.failure(ValidationError(String(localized: "El diseño tardó demasiado en renderizarse."))))
