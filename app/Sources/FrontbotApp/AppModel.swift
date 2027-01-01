@@ -576,8 +576,14 @@ final class AppModel {
             pendingResearch = nil
             return (nil, result)
         }
-        let post = try db.createReliabilityDraft(runId: runId, brandId: brand.id, network: network, body: body,
+        let post: Post
+        do {
+            post = try db.createReliabilityDraft(runId: runId, brandId: brand.id, network: network, body: body,
                                                  context: context, forbiddenPhrases: forbiddenPhrases, result: result)
+        } catch {
+            if !ResearchLaunch.canResume(after: error) { pendingResearch = nil }
+            throw error
+        }
         pendingResearch = nil
         reloadContent()
         refreshReliability(post.id)

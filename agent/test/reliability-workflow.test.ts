@@ -149,4 +149,11 @@ describe("respuestas del modelo", () => {
     expect(result.report.status).toBe("passed");
     expect(JSON.parse(complete.mock.calls.at(-1)![1]).maxCharacters).toBe(2200);
   });
+
+  it("cuenta caracteres visibles, como la app, al recortar", async () => {
+    const texts = ["👩‍👩‍👧 uno", "🗺️ dos"];
+    const complete = vi.fn().mockResolvedValueOnce(proposals(texts)).mockResolvedValueOnce(verdict)
+      .mockResolvedValueOnce(verdict).mockResolvedValueOnce('["claim-1","claim-2"]');
+    expect((await runReliability({ ...input, maxLength: 11 }, complete)).body).toBe(texts.join("\n"));
+  });
 });

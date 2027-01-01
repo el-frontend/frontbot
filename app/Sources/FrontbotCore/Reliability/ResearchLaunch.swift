@@ -30,6 +30,8 @@ public struct ResearchLaunch: Sendable {
 
     /// Con estos errores, repetir el mismo id volvería a fallar: hay que capturar de nuevo.
     public static func canResume(after error: any Error) -> Bool {
+        // El post rechazado ya está guardado en el sidecar: reanudar devolvería el mismo texto.
+        if error is ValidationError { return false }
         guard case AgentClientError.remote(let code) = error else { return true }
         return !["reliability_source_unavailable", "research_checkpoint_invalid", "research_run_conflict"].contains(code)
     }

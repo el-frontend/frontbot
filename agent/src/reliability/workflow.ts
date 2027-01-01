@@ -32,14 +32,14 @@ export const researchRequest = z.strictObject({
 const evidenceContext = z.strictObject({
   demo: z.boolean(), claims: z.array(claimSchema).max(8), sources: z.array(sourceSchema).max(3),
 });
-const savedVerdict = { claim: text(3000), excerpt: text(2000) };
+const savedVerdict = { claim: text(12_000), excerpt: text(2000) };
 const verdictSchema = z.discriminatedUnion("verdict", [
   z.strictObject({ ...savedVerdict, verdict: z.literal("supported"), quote: text(2000) }),
   z.strictObject({ ...savedVerdict, verdict: z.literal("contradictory"), quote: text(2000) }),
   z.strictObject({ ...savedVerdict, verdict: z.literal("unsupported") }),
 ]);
 export const retryRequest = z.strictObject({
-  ...shared, context: evidenceContext, body: z.string().min(1).max(3000).regex(/\S/), authorizeSemantic: z.boolean().optional(),
+  ...shared, context: evidenceContext, body: z.string().min(1).refine((body) => characters(body) <= 3000).regex(/\S/), authorizeSemantic: z.boolean().optional(),
   verdicts: z.array(verdictSchema).max(100).optional(),
 });
 
@@ -49,6 +49,9 @@ export type ResearchInput = z.infer<typeof researchRequest>;
 export type Stage = "research" | "verify" | "draft";
 export type StageModel = (stage: Stage) => Complete | undefined;
 const evaluator = new FutureAGILocalEvaluator();
+// Swift mide el límite de la red en caracteres visibles, no en unidades UTF-16.
+const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+const characters = (value: string) => [...graphemes.segment(value)].length;
 
 function json(output: string): unknown {
   try {
@@ -196,7 +199,7 @@ export function researchStages(input: ResearchInput, modelFor: StageModel) {
     let body = "";
     for (const id of ordered) {
       const next = [...(body ? [body] : []), supported.find((claim) => claim.id === id)!.text].join("\n");
-      if (next.length > (input.maxLength ?? Infinity)) continue;
+      if (characters(next) > (input.maxLength ?? Infinity)) continue;
       selected.push(id);
       body = next;
     }

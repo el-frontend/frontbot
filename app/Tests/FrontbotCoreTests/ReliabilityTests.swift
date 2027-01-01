@@ -99,6 +99,7 @@ final class ReliabilityTests: XCTestCase {
         XCTAssertFalse(launch.matches(brandId: "b", network: .instagram, links: ["l"], request: ["topic": "Other"]))
         XCTAssertTrue(ResearchLaunch.canResume(after: AgentClientError.remote("reliability_execution_failed")))
         XCTAssertFalse(ResearchLaunch.canResume(after: AgentClientError.remote("reliability_source_unavailable")))
+        XCTAssertFalse(ResearchLaunch.canResume(after: ValidationError("Demasiados hashtags")))
     }
 
     func testDeletingABrandFindsAndRemovesItsResearchFiles() throws {
