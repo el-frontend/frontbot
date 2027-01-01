@@ -1,5 +1,6 @@
 import { LocalEvaluator, type BaseLLM } from "@future-agi/agent-learning-kit/evals/local";
 import { z } from "zod";
+import { parseModelJSON } from "./json.js";
 import type { CheckResult, LocalCheck, LocalEvaluation, SemanticInput, SemanticJudge } from "./evaluation.js";
 
 const configurationErrors = new Set([
@@ -57,7 +58,7 @@ export function futureAGISemanticJudge(
       ], { temperature: 0, maxTokens: 512 });
       let parsed: unknown;
       try {
-        parsed = JSON.parse(output);
+        parsed = parseModelJSON(output);
       } catch {
         return unavailable("semantic_response_invalid");
       }

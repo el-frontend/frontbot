@@ -5,6 +5,7 @@ import { PassThrough } from "node:stream";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { RpcPeer } from "../src/rpc.js";
 import type { Runner } from "../src/runner.js";
+import { registerReliability } from "../src/reliability/rpc.js";
 import { registerResearch } from "../src/workflows/research/rpc.js";
 
 const secret = "fixture-only-credential";
@@ -74,4 +75,32 @@ it("no genera texto sin respaldo ni llama al modelo de redacción", async () => 
   const { request, run } = setup([proposal], { verdict: "unsupported" });
   await expect(request()).resolves.toMatchObject({ status: "insufficient_evidence", body: "" });
   expect(run).toHaveBeenCalledTimes(2);
+});
+
+it("dos afirmaciones idénticas comparten una sola consulta al juez", async () => {
+  const { request, run } = setup([proposal, proposal], support, ["claim-1"]);
+  await expect(request()).resolves.toMatchObject({ status: "pending_review", body: source.text });
+  expect(run).toHaveBeenCalledTimes(3);
+});
+
+it("la reevaluación rechaza un borrador con credenciales antes de enviarlo", async () => {
+  const incoming = new PassThrough(), outgoing = new PassThrough();
+  const fetched = vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("offline"));
+  try {
+    registerReliability(new RpcPeer(incoming, outgoing), secret);
+    const peer = new RpcPeer(outgoing, incoming);
+    const { capturedAt, ...rest } = source;
+    const params = (body: string) => ({
+      runId: "archive", version: 2, attempt: 2, forbiddenPhrases: [], authorizeSemantic: true, body,
+      context: { demo: false, sources: [{ ...rest, capturedAt }], claims: [
+        { id: "claim-1", assertion: { kind: "prose", text: source.text }, citations: proposal.citations },
+      ] },
+    });
+    for (const key of [secret, "sk-ant-" + "x".repeat(24)]) {
+      await expect(peer.request("reliability.retry", params("Clave " + key))).rejects.toThrow("reliability_response_invalid");
+    }
+    expect(fetched).not.toHaveBeenCalled();
+  } finally {
+    fetched.mockRestore();
+  }
 });

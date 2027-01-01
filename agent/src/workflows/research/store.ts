@@ -154,14 +154,21 @@ export class ResearchStore {
   }
 
   // Cada par afirmación/fragmento es una consulta independiente al proveedor.
+  // Las verificaciones simultáneas del mismo par comparten la consulta en curso.
   remember(judge: SemanticJudge): SemanticJudge {
-    return async input => {
+    const pending = new Map<string, ReturnType<SemanticJudge>>();
+    return input => {
       const key = this.key("verify") + ":" + hash(JSON.stringify(input));
-      const saved = this.lookup<Awaited<ReturnType<SemanticJudge>>>(key);
-      if (saved) return saved;
-      const result = await judge(input);
-      if (result.mode === "semantic") this.insert(key, result);
-      return result;
+      const ask = async () => {
+        const saved = this.lookup<Awaited<ReturnType<SemanticJudge>>>(key);
+        if (saved) return saved;
+        const result = await judge(input);
+        if (result.mode === "semantic") this.insert(key, result);
+        return result;
+      };
+      const current = pending.get(key) ?? ask();
+      pending.set(key, current);
+      return current;
     };
   }
 

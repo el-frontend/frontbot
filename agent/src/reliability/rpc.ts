@@ -1,5 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import type { RpcPeer } from "../rpc.js";
+import { assertNoCredentials } from "../workflows/research/privacy.js";
 import { retryRequest, retryReliability, type Complete } from "./workflow.js";
 
 const errors = new Set([
@@ -31,6 +32,7 @@ export function registerReliability(peer: RpcPeer, apiKey?: string) {
   peer.onRequest("reliability.retry", async (payload: unknown) => {
     const parsed = retryRequest.safeParse(payload);
     if (!parsed.success) throw new Error("reliability_response_invalid");
+    assertNoCredentials(parsed.data);
     return guarded(parsed.data.runId, () => retryReliability(parsed.data, complete));
   });
 }

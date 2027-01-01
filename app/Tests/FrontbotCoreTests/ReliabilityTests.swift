@@ -65,6 +65,66 @@ final class ReliabilityTests: XCTestCase {
         XCTAssertEqual(try db.transitionPost(id: draft.id, to: .approved, actor: .user).status, .approved)
     }
 
+    func testSavedVerdictsCoverOnlyCurrentLinesAndPreferTheLatest() throws {
+        let db = try AppDatabase.inMemory()
+        let workspace = try db.ensureDefaultWorkspace()
+        let brand = try db.createBrand(workspaceId: workspace.id, name: "Demo", industry: "", networks: [.linkedin])
+        func claim(_ text: String, _ check: JSONValue) -> JSONValue {
+            ["text": .string(text), "evidence": [["citation": ["sourceId": "a", "excerpt": "E"], "check": check]]]
+        }
+        func result(_ attempt: Int, _ claims: [JSONValue]) -> JSONValue {
+            ["report": ["runId": "run", "draftVersion": 1, "attempt": .number(Double(attempt)), "status": "passed", "claims": .array(claims)]]
+        }
+        let supported: JSONValue = ["mode": "semantic", "verdict": "supported", "quote": "E", "durationMs": 1]
+        let draft = try db.createReliabilityDraft(
+            runId: "run", brandId: brand.id, network: .linkedin, body: "One\n\nTwo ", context: [:], forbiddenPhrases: [],
+            result: result(1, [claim("One", supported), claim("Two", supported), claim("Gone", supported)])
+        )
+        try db.saveReliabilityEvaluation(postId: draft.id, result: result(2, [
+            claim("One", ["mode": "semantic", "verdict": "unsupported", "durationMs": 1]),
+            claim("Two", ["mode": "unavailable", "reason": "semantic_unavailable", "durationMs": 0]),
+        ]))
+        XCTAssertEqual(try XCTUnwrap(db.reliability(postId: draft.id)).savedVerdicts, [
+            ["claim": "One", "excerpt": "E", "verdict": "unsupported"],
+            ["claim": "Two", "excerpt": "E", "verdict": "supported", "quote": "E"],
+        ])
+    }
+
+    func testRepeatingTheSameResearchKeepsItsIdAndCaptures() {
+        let request: [String: JSONValue] = ["topic": "T"]
+        let launch = ResearchLaunch(brandId: "b", network: .instagram, links: ["l"], request: request, sources: ["s"], runId: "run")
+        XCTAssertEqual(launch.payload, ["topic": "T", "run_id": "run", "sources": ["s"], "maxLength": 2200])
+        XCTAssertTrue(launch.matches(brandId: "b", network: .instagram, links: ["l"], request: request))
+        XCTAssertFalse(launch.matches(brandId: "b", network: .linkedin, links: ["l"], request: request))
+        XCTAssertFalse(launch.matches(brandId: "b", network: .instagram, links: ["l"], request: ["topic": "Other"]))
+        XCTAssertTrue(ResearchLaunch.canResume(after: AgentClientError.remote("reliability_execution_failed")))
+        XCTAssertFalse(ResearchLaunch.canResume(after: AgentClientError.remote("reliability_source_unavailable")))
+    }
+
+    func testDeletingABrandFindsAndRemovesItsResearchFiles() throws {
+        let db = try AppDatabase.inMemory()
+        let workspace = try db.ensureDefaultWorkspace()
+        let brand = try db.createBrand(workspaceId: workspace.id, name: "Demo", industry: "", networks: [.linkedin])
+        let other = try db.createBrand(workspaceId: workspace.id, name: "Other", industry: "", networks: [.linkedin])
+        for (run, id) in [("archive", brand.id), ("archive", brand.id), ("kept", other.id)] { try db.registerResearch(runId: run, brandId: id) }
+        let paths = AppPaths(root: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString))
+        defer { try? FileManager.default.removeItem(at: paths.root) }
+        let file = paths.researchEffects("archive")
+        XCTAssertEqual(file.lastPathComponent, "0eb3e36bfb24dcd9bb1d1bece1531216b59539a8fde17ee80224af0653c92aa3.sqlite")
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let journal = file.path + "-journal"
+        for path in [file.path, journal, paths.researchEffects("kept").path] { try Data("x".utf8).write(to: URL(fileURLWithPath: path)) }
+
+        let ids = try db.researchRunIds(brandId: brand.id)
+        XCTAssertEqual(ids, ["archive"])
+        try db.deleteBrand(id: brand.id)
+        try BrandFiles(paths: paths).deleteResearch(runIds: ids)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: journal))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: paths.researchEffects("kept").path))
+        XCTAssertEqual(try db.researchRunIds(brandId: brand.id), [])
+    }
+
     private func evaluation(version: Int, attempt: Int, status: String = "passed") -> JSONValue {
         ["report": ["runId": "run", "draftVersion": .number(Double(version)),
                     "attempt": .number(Double(attempt)), "status": .string(status)], "trace": []]

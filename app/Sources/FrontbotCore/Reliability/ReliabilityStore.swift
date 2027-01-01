@@ -46,6 +46,25 @@ public struct ReliabilityDetail: Sendable {
     public let post: Post
     public let history: [ReliabilityEvaluation]
     public var current: ReliabilityEvaluation? { history.first.flatMap { $0.version == run.version ? $0 : nil } }
+
+    /// Veredictos del juez para las líneas del texto actual, del más reciente al más antiguo.
+    /// Permiten reevaluar sin enviar de nuevo lo que no cambió.
+    public var savedVerdicts: [JSONValue] {
+        let lines = Set(post.body.components(separatedBy: .newlines).map { $0.trimmingCharacters(in: .whitespaces) })
+        var verdicts: [JSONValue] = []
+        for claim in history.flatMap({ $0.result?["report"]?["claims"]?.arrayValue ?? [] }) {
+            guard let text = claim["text"]?.stringValue, lines.contains(text) else { continue }
+            for evidence in claim["evidence"]?.arrayValue ?? [] {
+                guard let check = evidence["check"], check["mode"]?.stringValue == "semantic",
+                      let verdict = check["verdict"], let excerpt = evidence["citation"]?["excerpt"],
+                      !verdicts.contains(where: { $0["claim"]?.stringValue == text && $0["excerpt"] == excerpt }) else { continue }
+                var saved: [String: JSONValue] = ["claim": .string(text), "excerpt": excerpt, "verdict": verdict]
+                if let quote = check["quote"] { saved["quote"] = quote }
+                verdicts.append(.object(saved))
+            }
+        }
+        return Array(verdicts.prefix(100))
+    }
 }
 
 extension AppDatabase {

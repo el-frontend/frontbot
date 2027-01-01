@@ -88,6 +88,7 @@ final class AppModel {
     var reliabilityDetails: [String: ReliabilityDetail] = [:]
     var reliabilityInProgress: Set<String> = []
     var reliabilityStarting = false
+    private var pendingResearch: ResearchLaunch?
 
     private let db: AppDatabase
     let paths: AppPaths
@@ -260,13 +261,16 @@ final class AppModel {
     /// Borra la marca, sus posts, imágenes y guía. Las tareas y conversaciones se quedan, sin marca.
     @discardableResult
     func deleteBrand(_ brand: Brand) -> Bool {
-        if isRunning && activeRun?.brandId == brand.id {
+        if (isRunning && activeRun?.brandId == brand.id) || reliabilityStarting {
             errorMessage = String(localized: "El agente está trabajando con \(brand.name): espera a que termine para borrarla.")
             return false
         }
+        let researchIds = (try? db.researchRunIds(brandId: brand.id)) ?? []
         guard perform({ try db.deleteBrand(id: brand.id) }) else { return false }
+        if pendingResearch?.brandId == brand.id { pendingResearch = nil }
         // La marca ya no está en la base: si fallan los archivos, solo quedan huérfanos en disco.
         try? BrandFiles(paths: paths).deleteBrand(brandId: brand.id)
+        try? BrandFiles(paths: paths).deleteResearch(runIds: researchIds)
         brands = (try? db.brands(workspaceId: workspace.id)) ?? brands.filter { $0.id != brand.id }
         if selectedBrandId == brand.id { selectedBrandId = brands.first?.id }
         if section == .brand(brand.id) { section = .chat }
@@ -539,16 +543,26 @@ final class AppModel {
         }
         reliabilityStarting = true
         defer { reliabilityStarting = false }
-        let runId = UUID().uuidString
-        let sources = demo ? [] : try await ReliabilitySources().capture(links, trace: trace)
         let guide = !demo && shareBrand ? try BrandFiles(paths: paths).readGuide(brandId: brand.id) : nil
-        var payload: [String: JSONValue] = [
-            "run_id": .string(runId), "version": 1, "attempt": 1, "demo": .bool(demo),
-            "topic": .string(topic), "sources": .array(sources), "shareBrand": .bool(shareBrand), "authorizeModel": .bool(authorizeModel),
+        var request: [String: JSONValue] = [
+            "version": 1, "attempt": 1, "demo": .bool(demo),
+            "topic": .string(topic), "shareBrand": .bool(shareBrand), "authorizeModel": .bool(authorizeModel),
             "forbiddenPhrases": .array(forbiddenPhrases.map(JSONValue.string)), "trace": .bool(trace),
         ]
-        if let guide { payload["brandGuide"] = .string(String(guide.prefix(12_000))) }
-        let response = try await reliabilityCall("research.run", payload: .object(payload))
+        if let guide { request["brandGuide"] = .string(String(guide.prefix(12_000))) }
+        let launch: ResearchLaunch
+        if let pending = pendingResearch, pending.matches(brandId: brand.id, network: network, links: links, request: request) {
+            launch = pending
+        } else {
+            let sources = demo ? [] : try await ReliabilitySources().capture(links, trace: trace)
+            launch = ResearchLaunch(brandId: brand.id, network: network, links: links, request: request, sources: sources)
+            try db.registerResearch(runId: launch.runId, brandId: brand.id)
+            pendingResearch = launch
+        }
+        let runId = launch.runId
+        let response = try await reliabilityCall("research.run", payload: launch.payload) { [weak self] error in
+            if !ResearchLaunch.canResume(after: error) { self?.pendingResearch = nil }
+        }
         guard response["run_id"]?.stringValue == runId, let body = response["body"]?.stringValue,
               body.isEmpty || response["status"]?.stringValue == "pending_review", let context = response["context"] else {
             throw ValidationError(String(localized: "El evaluador no devolvió un resultado válido."))
@@ -558,9 +572,13 @@ final class AppModel {
         }
         let result: JSONValue = ["report": report, "trace": trace, "stages": response["stages"] ?? [], "demo": .bool(demo),
                                  "durationMs": response["durationMs"] ?? .null]
-        guard !body.isEmpty else { return (nil, result) }
+        guard !body.isEmpty else {
+            pendingResearch = nil
+            return (nil, result)
+        }
         let post = try db.createReliabilityDraft(runId: runId, brandId: brand.id, network: network, body: body,
                                                  context: context, forbiddenPhrases: forbiddenPhrases, result: result)
+        pendingResearch = nil
         reloadContent()
         refreshReliability(post.id)
         return (post, result)
@@ -582,6 +600,7 @@ final class AppModel {
                     "runId": .string(detail.run.id), "version": version, "attempt": attempt,
                     "body": .string(detail.post.body), "context": context, "authorizeSemantic": .bool(authorizeSemantic),
                     "trace": .bool(trace), "forbiddenPhrases": .array(forbiddenPhrases.map(JSONValue.string)),
+                    "verdicts": .array(detail.savedVerdicts),
                 ])
             } catch {
                 try? db.saveReliabilityEvaluation(postId: postId, result: [
@@ -596,10 +615,12 @@ final class AppModel {
         }
     }
 
-    private func reliabilityCall(_ method: String, payload: JSONValue) async throws -> JSONValue {
+    private func reliabilityCall(_ method: String, payload: JSONValue,
+                                 onError: (any Error) -> Void = { _ in }) async throws -> JSONValue {
         do {
             return try await client.call(method, params: payload, timeout: .seconds(180))
         } catch AgentClientError.remote(let code) {
+            onError(AgentClientError.remote(code))
             switch code {
             case "reliability_model_unavailable":
                 throw ValidationError(String(localized: "Configura una clave de Anthropic para investigar fuentes en vivo."))

@@ -367,6 +367,16 @@ public final class AppDatabase: Sendable {
                 t.primaryKey(["runId", "attempt"])
             }
         }
+        m.registerMigration("v17-research-run") { db in
+            try db.create(table: "researchRun") { t in
+                t.primaryKey("id", .text)
+                t.column("brandId", .text).notNull().indexed().references("brand", onDelete: .cascade)
+            }
+            try db.execute(sql: """
+                INSERT INTO researchRun (id, brandId)
+                SELECT reliabilityRun.id, post.brandId FROM reliabilityRun JOIN post ON post.id = reliabilityRun.postId
+                """)
+        }
         return m
     }
 
