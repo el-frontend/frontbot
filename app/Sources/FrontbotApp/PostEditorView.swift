@@ -41,6 +41,9 @@ struct PostEditorView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     textSection
+                    if let reliability = model.reliabilityDetails[post.id] {
+                        ReliabilityPostSection(model: model, detail: reliability, bodyChanged: text != current.body, save: save)
+                    }
                     imagesSection
                     dateSection
                     publishingSection
@@ -54,6 +57,7 @@ struct PostEditorView: View {
         .background(Theme.sidebar)
         .onAppear {
             model.errorMessage = nil
+            model.refreshReliability(post.id)
             takePendingImages()
         }
         .onChange(of: model.imageJobs.job(postId: post.id)?.done) { _, _ in takePendingImages() }
@@ -228,9 +232,9 @@ struct PostEditorView: View {
                 Button("Guardar") { if save() { close() } }.buttonStyle(OutlineButtonStyle(prominent: true)).disabled(validationError != nil)
             }
             if current.status == .draft {
-                Button("Guardar y aprobar") { if save() { model.approve(post); close() } }
+                Button("Guardar y aprobar") { if save(), model.approve(post) { close() } }
                     .buttonStyle(AccentButtonStyle())
-                    .keyboardShortcut(.defaultAction).disabled(validationError != nil)
+                    .keyboardShortcut(.defaultAction).disabled(validationError != nil || reliabilityBlocksApproval)
             }
         }
         .padding(.horizontal, 20).padding(.vertical, 14)
@@ -239,5 +243,10 @@ struct PostEditorView: View {
 
     private func save() -> Bool {
         model.updatePost(post, body: text, media: media, scheduledFor: hasDate ? date : nil)
+    }
+
+    private var reliabilityBlocksApproval: Bool {
+        guard let detail = model.reliabilityDetails[post.id] else { return false }
+        return text != current.body || detail.current?.status != "passed" || model.reliabilityInProgress.contains(post.id)
     }
 }

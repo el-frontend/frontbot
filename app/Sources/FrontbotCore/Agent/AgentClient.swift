@@ -345,8 +345,24 @@ public actor AgentClient {
         codexConnected = false
     }
 
+    private struct UnexpectedExit: Error {}
+
     /// Llamada con respuesta al sidecar (p. ej. `trade.execute`). La hace la app, nunca el agente.
     public func call(_ method: String, params: JSONValue, timeout: Duration = .seconds(60)) async throws -> JSONValue {
+        // Solo esta operación retoma checkpoints y deduplica efectos con el mismo run_id.
+        let resumable = method == "research.run" && params["run_id"]?.stringValue?.isEmpty == false
+        for attempt in 0...1 {
+            do {
+                return try await callOnce(method, params: params, timeout: timeout)
+            } catch is UnexpectedExit {
+                guard resumable, attempt == 0 else { break }
+                try Task.checkCancellation()
+            }
+        }
+        throw AgentClientError.remote("El agente se detuvo inesperadamente.")
+    }
+
+    private func callOnce(_ method: String, params: JSONValue, timeout: Duration) async throws -> JSONValue {
         try ensureProcess()
         let id = takeId()
         return try await withCheckedThrowingContinuation { continuation in
@@ -454,7 +470,7 @@ public actor AgentClient {
         if process.isRunning { process.terminate() }
         self.process = nil
         stdin = nil
-        handleExit()
+        handleExit(stopped: true)
     }
 
     // MARK: Proceso
@@ -496,6 +512,7 @@ public actor AgentClient {
         p.arguments = [config.scriptPath]
         p.environment = Self.sidecarEnvironment(config: config, inherited: ProcessInfo.processInfo.environment,
                                                 codexHome: files.paths.root.appendingPathComponent("codex-home", isDirectory: true).path)
+        p.environment?["FRONTBOT_DATA_DIR"] = files.paths.root.path
 
         let inPipe = Pipe(), outPipe = Pipe()
         p.standardInput = inPipe
@@ -534,9 +551,10 @@ public actor AgentClient {
         handleExit()
     }
 
-    private func handleExit() {
+    private func handleExit(stopped: Bool = false) {
         for runId in activeRuns { fail(runId: runId, summary: "El agente se detuvo inesperadamente.") }
-        for id in Array(pending.keys) { resolve(id, with: .failure(AgentClientError.remote("El agente se detuvo inesperadamente."))) }
+        let error: Error = stopped ? AgentClientError.remote("El agente se detuvo inesperadamente.") : UnexpectedExit()
+        for id in Array(pending.keys) { resolve(id, with: .failure(error)) }
     }
 
     private func send(_ message: RPCMessage) throws {

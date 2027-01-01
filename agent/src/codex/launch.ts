@@ -16,6 +16,7 @@ const ALWAYS_DISABLED = ["plugins", "apps", "memories", "browser_use", "computer
 /** Las mismas reglas que `buildQueryOptions` de Claude. */
 export function codexCaps(params: RunParams): CodexCaps {
   const mode = params.mode;
+  if (mode === "research") return { web: false, shell: false, browser: false, skills: false };
   const summarize = mode === "summarize", study = mode === "study", image = mode === "image", metrics = mode === "metrics";
   return {
     browser: (params.browser === true || metrics) && !summarize && !study && !image,

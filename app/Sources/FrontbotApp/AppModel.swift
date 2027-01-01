@@ -85,6 +85,9 @@ final class AppModel {
     /// Reabre la ventana principal si el usuario la cerró (lo fija la vista con `openWindow`).
     var openMainWindowAction: (() -> Void)?
     var preparationMessage: String?
+    var reliabilityDetails: [String: ReliabilityDetail] = [:]
+    var reliabilityInProgress: Set<String> = []
+    var reliabilityStarting = false
 
     private let db: AppDatabase
     let paths: AppPaths
@@ -513,12 +516,105 @@ final class AppModel {
     func updatePost(_ post: Post, body: String, media: [String], scheduledFor: Date?) -> Bool {
         let ok = perform { _ = try db.updatePostByUser(id: post.id, body: body, media: media, scheduledFor: .some(scheduledFor)) }
         reloadContent()
+        refreshReliability(post.id)
         return ok
     }
 
-    func approve(_ post: Post) {
-        perform { _ = try db.transitionPost(id: post.id, to: .approved, actor: .user) }
+    @discardableResult
+    func approve(_ post: Post) -> Bool {
+        let ok = perform { _ = try db.transitionPost(id: post.id, to: .approved, actor: .user) }
         reloadContent()
+        return ok
+    }
+
+    func refreshReliability(_ postId: String) {
+        reliabilityDetails[postId] = try? db.reliability(postId: postId)
+    }
+
+    func startReliability(brand: Brand, network: Network, topic: String, links: [String], forbiddenPhrases: [String],
+                          demo: Bool, authorizeModel: Bool, shareBrand: Bool, trace: Bool) async throws -> (post: Post?, result: JSONValue) {
+        guard !reliabilityStarting else { throw ValidationError(String(localized: "Ya hay una evaluación en curso.")) }
+        guard demo || authorizeModel else {
+            throw ValidationError(String(localized: "Autoriza el envío a Claude para investigar fuentes en vivo."))
+        }
+        reliabilityStarting = true
+        defer { reliabilityStarting = false }
+        let runId = UUID().uuidString
+        let sources = demo ? [] : try await ReliabilitySources().capture(links, trace: trace)
+        let guide = !demo && shareBrand ? try BrandFiles(paths: paths).readGuide(brandId: brand.id) : nil
+        var payload: [String: JSONValue] = [
+            "run_id": .string(runId), "version": 1, "attempt": 1, "demo": .bool(demo),
+            "topic": .string(topic), "sources": .array(sources), "shareBrand": .bool(shareBrand), "authorizeModel": .bool(authorizeModel),
+            "forbiddenPhrases": .array(forbiddenPhrases.map(JSONValue.string)), "trace": .bool(trace),
+        ]
+        if let guide { payload["brandGuide"] = .string(String(guide.prefix(12_000))) }
+        let response = try await reliabilityCall("research.run", payload: .object(payload))
+        guard response["run_id"]?.stringValue == runId, let body = response["body"]?.stringValue,
+              body.isEmpty || response["status"]?.stringValue == "pending_review", let context = response["context"] else {
+            throw ValidationError(String(localized: "El evaluador no devolvió un resultado válido."))
+        }
+        guard let report = response["report"], let trace = response["trace"] else {
+            throw ValidationError(String(localized: "El evaluador no devolvió un resultado válido."))
+        }
+        let result: JSONValue = ["report": report, "trace": trace, "stages": response["stages"] ?? [], "demo": .bool(demo),
+                                 "durationMs": response["durationMs"] ?? .null]
+        guard !body.isEmpty else { return (nil, result) }
+        let post = try db.createReliabilityDraft(runId: runId, brandId: brand.id, network: network, body: body,
+                                                 context: context, forbiddenPhrases: forbiddenPhrases, result: result)
+        reloadContent()
+        refreshReliability(post.id)
+        return (post, result)
+    }
+
+    func retryReliability(postId: String, authorizeSemantic: Bool, trace: Bool) async {
+        guard reliabilityInProgress.insert(postId).inserted else { return }
+        defer { reliabilityInProgress.remove(postId); refreshReliability(postId) }
+        do {
+            guard let detail = try db.reliability(postId: postId), detail.post.status == .draft else {
+                throw ValidationError(String(localized: "El borrador ya no está disponible para evaluar."))
+            }
+            let (context, forbiddenPhrases) = try detail.run.evaluationInputs()
+            let attempt = JSONValue.number(Double((detail.history.first?.attempt ?? 0) + 1))
+            let version = JSONValue.number(Double(detail.run.version))
+            let result: JSONValue
+            do {
+                result = try await reliabilityCall("reliability.retry", payload: [
+                    "runId": .string(detail.run.id), "version": version, "attempt": attempt,
+                    "body": .string(detail.post.body), "context": context, "authorizeSemantic": .bool(authorizeSemantic),
+                    "trace": .bool(trace), "forbiddenPhrases": .array(forbiddenPhrases.map(JSONValue.string)),
+                ])
+            } catch {
+                try? db.saveReliabilityEvaluation(postId: postId, result: [
+                    "report": ["runId": .string(detail.run.id), "draftVersion": version, "attempt": attempt, "status": "failed"],
+                ])
+                throw error
+            }
+            try db.saveReliabilityEvaluation(postId: postId, result: result)
+            errorMessage = nil
+        } catch {
+            errorMessage = (error as? ValidationError)?.message ?? error.localizedDescription
+        }
+    }
+
+    private func reliabilityCall(_ method: String, payload: JSONValue) async throws -> JSONValue {
+        do {
+            return try await client.call(method, params: payload, timeout: .seconds(180))
+        } catch AgentClientError.remote(let code) {
+            switch code {
+            case "reliability_model_unavailable":
+                throw ValidationError(String(localized: "Configura una clave de Anthropic para investigar fuentes en vivo."))
+            case "reliability_source_unavailable":
+                throw ValidationError(String(localized: "No se pudo leer ninguna fuente."))
+            case "reliability_in_progress":
+                throw ValidationError(String(localized: "Ya hay una evaluación en curso."))
+            case "reliability_not_authorized":
+                throw ValidationError(String(localized: "Autoriza el envío a Claude para investigar fuentes en vivo."))
+            case "reliability_response_invalid":
+                throw ValidationError(String(localized: "El evaluador no devolvió un resultado válido."))
+            default:
+                throw ValidationError(String(localized: "La evaluación no se pudo completar."))
+            }
+        }
     }
 
     func archive(_ post: Post) {

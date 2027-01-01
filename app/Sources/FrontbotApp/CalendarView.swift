@@ -4,6 +4,7 @@ import FrontbotCore
 struct CalendarView: View {
     @Bindable var model: AppModel
     @State private var editing: Post?
+    @State private var startingReliability = false
     private let content = ContentCalendar()
 
     private var days: [CalendarDay] {
@@ -30,6 +31,12 @@ struct CalendarView: View {
             }
         }
         .background(Theme.background)
+        .sheet(isPresented: $startingReliability) {
+            ReliabilityStartView(model: model) { post in
+                editing = post
+                startingReliability = false
+            }
+        }
         .animation(.easeOut(duration: 0.18), value: editing?.id)
     }
 
@@ -42,6 +49,9 @@ struct CalendarView: View {
                 .buttonStyle(OutlineButtonStyle()).accessibilityLabel("Siguiente")
             Text(title).font(.system(size: 17, weight: .semibold)).padding(.leading, 8)
             Spacer()
+            Button("Agent Reliability", systemImage: "checkmark.shield") { startingReliability = true }
+                .buttonStyle(OutlineButtonStyle())
+                .disabled(model.brands.allSatisfy { $0.networks.isEmpty })
             Picker("Marca", selection: $model.calendarBrandId) {
                 Text("Todas las marcas").tag(String?.none)
                 ForEach(model.brands) { Text($0.name).tag(String?.some($0.id)) }

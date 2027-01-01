@@ -77,7 +77,7 @@ export const TRADING_TOOL_SPECS = [
 export const ALLOWED_TOOLS = ["WebSearch", "WebFetch", ...TOOL_SPECS.map((t) => `mcp__frontbot__${t.name}`)];
 
 /** Contexto del run: lo pone el sidecar, nunca el modelo. */
-export type ToolContext = { agentId?: string; isDefault: boolean; memoryOnly?: boolean; runId?: string; scheduled?: boolean; files?: boolean; trading?: RunTrading; skillPlugin?: SkillPlugin;
+export type ToolContext = { research?: boolean; agentId?: string; isDefault: boolean; memoryOnly?: boolean; runId?: string; scheduled?: boolean; files?: boolean; trading?: RunTrading; skillPlugin?: SkillPlugin;
   /** Sesión de estudio del laboratorio: lista cerrada de herramientas, sin nada que publique, opere o escriba fuera. */
   study?: { topicId: string; sessionId: string };
   /** Run de imagen del editor del post: solo leer la marca y la herramienta de imagen de su modo. */
@@ -101,6 +101,7 @@ const STUDY_MEMORY = ["memory_list", "memory_remember"];
 const IMAGE_BASE = ["brands_list", "brands_get_guide", "brands_list_assets"];
 
 const specsFor = (ctx: ToolContext) => {
+  if (ctx.research) return [];
   if (ctx.metrics) return [...METRICS_TOOL_SPECS];
   if (ctx.image) {
     // Nadie toca el post ni nada fuera: leer la marca y crear imágenes del modo que eligió el usuario.
@@ -128,7 +129,7 @@ const specsFor = (ctx: ToolContext) => {
 /** Nombres exactos (sin prefijo mcp) de la lista cerrada del modo estudio. */
 export const STUDY_TOOL_NAMES: string[] = specsFor({ isDefault: false, study: { topicId: "", sessionId: "" } }).map((t) => t.name);
 
-export const allowedToolsFor = (ctx: ToolContext) => [...(ctx.memoryOnly || ctx.image || ctx.metrics ? [] : ["WebSearch", "WebFetch"]), ...specsFor(ctx).map((t) => `mcp__frontbot__${t.name}`)];
+export const allowedToolsFor = (ctx: ToolContext) => [...(ctx.research || ctx.memoryOnly || ctx.image || ctx.metrics ? [] : ["WebSearch", "WebFetch"]), ...specsFor(ctx).map((t) => `mcp__frontbot__${t.name}`)];
 
 /** Provider-independent Frontbot tool contract shared by Claude and Codex. */
 export function frontbotToolSpecs(ctx: ToolContext = { isDefault: true }) {

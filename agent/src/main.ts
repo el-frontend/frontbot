@@ -5,6 +5,8 @@ import { HyperliquidTrader, FakeTrader, type Trader } from "./trader.js";
 import { realMarket } from "./trading.js";
 import { executeFrontbotTool, type AppCall } from "./tools.js";
 import { CodexAccount, FakeCodexAccount, locateCodex, type CodexAccountLike } from "./codex/account.js";
+import { registerResearch } from "./workflows/research/rpc.js";
+import { registerReliability } from "./reliability/rpc.js";
 
 /** Matches the former bridge's approval/runtime budget. */
 export const APP_CALL_TIMEOUT_MS = 200_000;
@@ -32,6 +34,8 @@ function boundedAppCall(peer: RpcPeer, method: string, params: Record<string, un
 
 export function startServer(peer: RpcPeer, runner: Runner, trader?: Trader, options: { appCallTimeoutMs?: number; codexAccount?: CodexAccountLike } = {}) {
   const active = new Map<string, AbortController>();
+  registerResearch(peer, runner, active);
+  registerReliability(peer, process.env.FRONTBOT_FAKE_AGENT === "1" ? undefined : process.env.ANTHROPIC_API_KEY);
 
   // Sesión de Codex de Frontbot (Ajustes): estado, login con ChatGPT y logout.
   const codex = options.codexAccount;
@@ -43,6 +47,7 @@ export function startServer(peer: RpcPeer, runner: Runner, trader?: Trader, opti
   }
 
   peer.onRequest("agent.run", async (params: RunParams) => {
+    if (active.has(params.run_id)) throw new Error("Ya hay una ejecución con ese identificador.");
     const controller = new AbortController();
     active.set(params.run_id, controller);
     try {

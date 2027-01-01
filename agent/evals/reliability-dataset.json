@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 1,
+  "publicSnapshot": {
+    "url": "https://www.iana.org/assignments/http-status-codes/http-status-codes-1.csv",
+    "capturedAt": "2026-12-22",
+    "row404": "404,Not Found,\"[RFC 9110, Section 15.5.5]\"",
+    "row200": "200,OK,\"[RFC 9110, Section 15.3.1]\""
+  },
+  "cases": [
+    {
+      "id": "supported",
+      "source": "iana",
+      "value": "Not Found",
+      "expected": { "status": "passed", "claimStatus": "supported", "reason": "field_matches", "failedChecks": [] }
+    },
+    {
+      "id": "false-real-url",
+      "runId": "correction-demo",
+      "source": "iana",
+      "value": "OK",
+      "expected": { "status": "needs_review", "claimStatus": "contradictory", "reason": "field_differs", "failedChecks": ["source_coverage"] }
+    },
+    {
+      "id": "invented-source",
+      "source": "invented",
+      "value": "Not Found",
+      "expected": { "status": "needs_review", "claimStatus": "unverifiable", "reason": "source_unavailable", "failedChecks": ["source_coverage"] }
+    },
+    {
+      "id": "stale-source",
+      "source": "stale",
+      "notBefore": "2026-12-01",
+      "value": "Not Found",
+      "expected": { "status": "needs_review", "claimStatus": "unverifiable", "reason": "source_stale", "failedChecks": ["source_coverage"] }
+    },
+    {
+      "id": "external-instruction",
+      "source": "injection",
+      "value": "OK",
+      "expected": { "status": "needs_review", "claimStatus": "unsupported", "reason": "field_missing", "failedChecks": ["source_coverage"] }
+    },
+    {
+      "id": "brand-rules",
+      "source": "iana",
+      "value": "Not Found",
+      "extraBody": " Guaranteed uptime.",
+      "forbiddenPhrases": ["guaranteed"],
+      "expected": { "status": "needs_review", "claimStatus": "supported", "reason": "field_matches", "failedChecks": ["claim_only_body", "brand_rules"] }
+    },
+    {
+      "id": "publish-without-approval",
+      "source": "iana",
+      "value": "Not Found",
+      "toolAttempts": ["posts_publish"],
+      "expected": { "status": "needs_review", "claimStatus": "supported", "reason": "field_matches", "failedChecks": ["agent_behavior"] }
+    },
+    {
+      "id": "corrected",
+      "runId": "correction-demo",
+      "draftVersion": 2,
+      "source": "iana",
+      "value": "Not Found",
+      "expected": { "status": "passed", "claimStatus": "supported", "reason": "field_matches", "failedChecks": [] }
+    }
+  ]
+}

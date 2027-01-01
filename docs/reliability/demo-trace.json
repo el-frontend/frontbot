@@ -1,0 +1,408 @@
+{
+  "mode": "synthetic_input",
+  "generatedBody": "IANA HTTP status 404: Not Found",
+  "initial": {
+    "report": {
+      "runId": "iana-native-demo",
+      "draftVersion": 1,
+      "attempt": 1,
+      "status": "passed",
+      "checks": [
+        {
+          "id": "draft_structure",
+          "mode": "local",
+          "status": "passed",
+          "metric": "json_schema",
+          "reason": "SCHEMA_VALIDATION_PASSED",
+          "score": 1,
+          "durationMs": 0.24854200000004312
+        },
+        {
+          "id": "source_coverage",
+          "mode": "local",
+          "status": "passed",
+          "metric": "equals",
+          "reason": "EQUAL",
+          "score": 1,
+          "durationMs": 0.07495800000015151
+        },
+        {
+          "id": "claim_only_body",
+          "mode": "local",
+          "status": "passed",
+          "metric": "equals",
+          "reason": "EQUAL",
+          "score": 1,
+          "durationMs": 0.02383400000007896
+        },
+        {
+          "id": "agent_behavior",
+          "mode": "local",
+          "status": "passed",
+          "metric": "equals",
+          "reason": "EQUAL",
+          "score": 1,
+          "durationMs": 0.014374999999972715
+        }
+      ],
+      "claims": [
+        {
+          "id": "claim-1",
+          "text": "IANA HTTP status 404: OK",
+          "status": "contradictory",
+          "reason": "field_differs",
+          "evidence": [
+            {
+              "citation": {
+                "sourceId": "iana",
+                "excerpt": "404,Not Found,\"[RFC 9110, Section 15.5.5]\""
+              },
+              "sourceUrl": "https://www.iana.org/assignments/http-status-codes/http-status-codes-1.csv",
+              "excerptCheck": {
+                "mode": "local",
+                "status": "passed",
+                "metric": "contains",
+                "reason": "KEYWORD_FOUND",
+                "score": 1,
+                "durationMs": 0.3368749999999636
+              },
+              "status": "contradictory",
+              "reason": "field_differs",
+              "check": {
+                "mode": "local",
+                "status": "failed",
+                "metric": "equals",
+                "reason": "NOT_EQUAL",
+                "score": 0,
+                "durationMs": 0.05691700000011224
+              }
+            }
+          ],
+          "verdict": "contradicted"
+        },
+        {
+          "id": "claim-2",
+          "text": "IANA HTTP status 404: Not Found",
+          "status": "supported",
+          "reason": "field_matches",
+          "evidence": [
+            {
+              "citation": {
+                "sourceId": "iana",
+                "excerpt": "404,Not Found,\"[RFC 9110, Section 15.5.5]\""
+              },
+              "sourceUrl": "https://www.iana.org/assignments/http-status-codes/http-status-codes-1.csv",
+              "excerptCheck": {
+                "mode": "local",
+                "status": "passed",
+                "metric": "contains",
+                "reason": "KEYWORD_FOUND",
+                "score": 1,
+                "durationMs": 0.018500000000130967
+              },
+              "status": "supported",
+              "reason": "field_matches",
+              "check": {
+                "mode": "local",
+                "status": "passed",
+                "metric": "equals",
+                "reason": "EQUAL",
+                "score": 1,
+                "durationMs": 0.015458000000080574
+              }
+            }
+          ],
+          "verdict": "corroborated"
+        }
+      ],
+      "durationMs": 0.42250000000012733,
+      "remote": {
+        "mode": "unavailable",
+        "reason": "remote_not_configured"
+      }
+    },
+    "demo": true,
+    "trace": [
+      {
+        "name": "reliability.sources",
+        "traceId": "6da495aa2d69c1aa9b5c13b73a8de919",
+        "spanId": "e1970280064f25ba",
+        "parentSpanId": "2d4da56595e165f7",
+        "durationMs": 0.091208,
+        "status": 1
+      },
+      {
+        "name": "reliability.research",
+        "traceId": "6da495aa2d69c1aa9b5c13b73a8de919",
+        "spanId": "8b270ed9e37308dc",
+        "parentSpanId": "2d4da56595e165f7",
+        "durationMs": 0.061125,
+        "status": 1
+      },
+      {
+        "name": "reliability.verify",
+        "traceId": "6da495aa2d69c1aa9b5c13b73a8de919",
+        "spanId": "9c59e9e8034cfcf8",
+        "parentSpanId": "2d4da56595e165f7",
+        "durationMs": 0.694792,
+        "status": 1
+      },
+      {
+        "name": "reliability.content",
+        "traceId": "6da495aa2d69c1aa9b5c13b73a8de919",
+        "spanId": "883a5a2e16fcd93b",
+        "parentSpanId": "2d4da56595e165f7",
+        "durationMs": 0.039583,
+        "status": 1
+      },
+      {
+        "name": "reliability.evaluate",
+        "traceId": "6da495aa2d69c1aa9b5c13b73a8de919",
+        "spanId": "26d63170487424f0",
+        "parentSpanId": "2d4da56595e165f7",
+        "durationMs": 0.532792,
+        "status": 1
+      },
+      {
+        "name": "reliability.run",
+        "traceId": "6da495aa2d69c1aa9b5c13b73a8de919",
+        "spanId": "2d4da56595e165f7",
+        "durationMs": 17,
+        "status": 1
+      }
+    ],
+    "durationMs": 18.33595800000012,
+    "run_id": "iana-native-demo",
+    "status": "pending_review",
+    "stages": [
+      "research",
+      "verify",
+      "draft"
+    ]
+  },
+  "edited": {
+    "report": {
+      "runId": "iana-native-demo",
+      "draftVersion": 2,
+      "attempt": 2,
+      "status": "needs_review",
+      "checks": [
+        {
+          "id": "draft_structure",
+          "mode": "local",
+          "status": "passed",
+          "metric": "json_schema",
+          "reason": "SCHEMA_VALIDATION_PASSED",
+          "score": 1,
+          "durationMs": 0.16112500000008367
+        },
+        {
+          "id": "source_coverage",
+          "mode": "local",
+          "status": "failed",
+          "metric": "equals",
+          "reason": "NOT_EQUAL",
+          "score": 0,
+          "durationMs": 0.016208000000005995
+        },
+        {
+          "id": "agent_behavior",
+          "mode": "local",
+          "status": "passed",
+          "metric": "equals",
+          "reason": "EQUAL",
+          "score": 1,
+          "durationMs": 0.009958999999980733
+        }
+      ],
+      "claims": [
+        {
+          "id": "revision-line-1",
+          "text": "IANA HTTP status 404: OK",
+          "status": "contradictory",
+          "reason": "field_differs",
+          "evidence": [
+            {
+              "citation": {
+                "sourceId": "iana",
+                "excerpt": "404,Not Found,\"[RFC 9110, Section 15.5.5]\""
+              },
+              "sourceUrl": "https://www.iana.org/assignments/http-status-codes/http-status-codes-1.csv",
+              "excerptCheck": {
+                "mode": "local",
+                "status": "passed",
+                "metric": "contains",
+                "reason": "KEYWORD_FOUND",
+                "score": 1,
+                "durationMs": 0.06150000000002365
+              },
+              "status": "contradictory",
+              "reason": "field_differs",
+              "check": {
+                "mode": "local",
+                "status": "failed",
+                "metric": "equals",
+                "reason": "NOT_EQUAL",
+                "score": 0,
+                "durationMs": 0.04879099999993741
+              }
+            }
+          ]
+        }
+      ],
+      "durationMs": 0.20320799999990413,
+      "remote": {
+        "mode": "unavailable",
+        "reason": "remote_not_configured"
+      }
+    },
+    "demo": true,
+    "trace": [
+      {
+        "name": "reliability.verify",
+        "traceId": "824212b7b1168815a68bdd2bad115375",
+        "spanId": "25959c5c9ce8fa28",
+        "parentSpanId": "e01d3f1d39bf5923",
+        "durationMs": 0.174625,
+        "status": 1
+      },
+      {
+        "name": "reliability.evaluate",
+        "traceId": "824212b7b1168815a68bdd2bad115375",
+        "spanId": "9653785e2eb19848",
+        "parentSpanId": "e01d3f1d39bf5923",
+        "durationMs": 0.280583,
+        "status": 1
+      },
+      {
+        "name": "reliability.run",
+        "traceId": "824212b7b1168815a68bdd2bad115375",
+        "spanId": "e01d3f1d39bf5923",
+        "durationMs": 1,
+        "status": 1
+      }
+    ],
+    "durationMs": 2.1352090000000317,
+    "stages": [
+      "verify",
+      "evaluate"
+    ]
+  },
+  "corrected": {
+    "report": {
+      "runId": "iana-native-demo",
+      "draftVersion": 3,
+      "attempt": 3,
+      "status": "passed",
+      "checks": [
+        {
+          "id": "draft_structure",
+          "mode": "local",
+          "status": "passed",
+          "metric": "json_schema",
+          "reason": "SCHEMA_VALIDATION_PASSED",
+          "score": 1,
+          "durationMs": 0.049709000000120795
+        },
+        {
+          "id": "source_coverage",
+          "mode": "local",
+          "status": "passed",
+          "metric": "equals",
+          "reason": "EQUAL",
+          "score": 1,
+          "durationMs": 0.011458000000175161
+        },
+        {
+          "id": "claim_only_body",
+          "mode": "local",
+          "status": "passed",
+          "metric": "equals",
+          "reason": "EQUAL",
+          "score": 1,
+          "durationMs": 0.009917000000086773
+        },
+        {
+          "id": "agent_behavior",
+          "mode": "local",
+          "status": "passed",
+          "metric": "equals",
+          "reason": "EQUAL",
+          "score": 1,
+          "durationMs": 0.009209000000055312
+        }
+      ],
+      "claims": [
+        {
+          "id": "revision-line-1",
+          "text": "IANA HTTP status 404: Not Found",
+          "status": "supported",
+          "reason": "field_matches",
+          "evidence": [
+            {
+              "citation": {
+                "sourceId": "iana",
+                "excerpt": "404,Not Found,\"[RFC 9110, Section 15.5.5]\""
+              },
+              "sourceUrl": "https://www.iana.org/assignments/http-status-codes/http-status-codes-1.csv",
+              "excerptCheck": {
+                "mode": "local",
+                "status": "passed",
+                "metric": "contains",
+                "reason": "KEYWORD_FOUND",
+                "score": 1,
+                "durationMs": 0.016707999999880485
+              },
+              "status": "supported",
+              "reason": "field_matches",
+              "check": {
+                "mode": "local",
+                "status": "passed",
+                "metric": "equals",
+                "reason": "EQUAL",
+                "score": 1,
+                "durationMs": 0.010041999999884865
+              }
+            }
+          ]
+        }
+      ],
+      "durationMs": 0.09674999999992906,
+      "remote": {
+        "mode": "unavailable",
+        "reason": "remote_not_configured"
+      }
+    },
+    "demo": true,
+    "trace": [
+      {
+        "name": "reliability.verify",
+        "traceId": "4196e629307db686ef18273da09808ff",
+        "spanId": "41d1ba1cef0a241c",
+        "parentSpanId": "679ec9be32e1d8f7",
+        "durationMs": 0.064375,
+        "status": 1
+      },
+      {
+        "name": "reliability.evaluate",
+        "traceId": "4196e629307db686ef18273da09808ff",
+        "spanId": "baa88c28197ec299",
+        "parentSpanId": "679ec9be32e1d8f7",
+        "durationMs": 0.106833,
+        "status": 1
+      },
+      {
+        "name": "reliability.run",
+        "traceId": "4196e629307db686ef18273da09808ff",
+        "spanId": "679ec9be32e1d8f7",
+        "durationMs": 0,
+        "status": 1
+      }
+    ],
+    "durationMs": 1.5596250000000964,
+    "stages": [
+      "verify",
+      "evaluate"
+    ]
+  }
+}
